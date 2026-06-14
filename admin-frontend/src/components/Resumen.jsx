@@ -1,15 +1,19 @@
 import React from "react";
 
+const normalizar = (s) => String(s || "").toLowerCase();
+
 const Resumen = ({ lotes }) => {
   const total = lotes.length;
-  const completados = lotes.filter(l => l.status === "COMPLETADO").length;
-  const errores = lotes.filter(l => l.status === "ERROR").length;
+  const totalValidos = lotes.reduce((acc, l) => acc + Number(l.valid_rows || 0), 0);
+  const totalInvalidos = lotes.reduce((acc, l) => acc + Number(l.invalid_rows || 0), 0);
+  const completados = lotes.filter(l => normalizar(l.status) === "completed").length;
 
   return (
     <div style={container}>
       <Card titulo="Total de Lotes" valor={total} />
-      <Card titulo="Procesados Correctamente" valor={completados} />
-      <Card titulo="Registros con Error" valor={errores} />
+      <Card titulo="Lotes Completados" valor={completados} />
+      <Card titulo="Registros Válidos" valor={totalValidos} />
+      <Card titulo="Registros con Error" valor={totalInvalidos} />
     </div>
   );
 };
@@ -22,9 +26,6 @@ const Card = ({ titulo, valor }) => (
 );
 
 export default Resumen;
-
-
-/* ================== ESTILOS ================== */
 
 const container = {
   display: "grid",

@@ -6,8 +6,14 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.application.catalog_use_cases import (
-    create_book, delete_book, get_book, list_books, mark_enriched,
-    publish_book, search_books, update_book,
+    create_book,
+    delete_book,
+    get_book,
+    list_books,
+    mark_enriched,
+    publish_book,
+    search_books,
+    update_book,
 )
 from app.infrastructure.database import get_db
 
@@ -44,6 +50,11 @@ class BookUpdateRequest(BaseModel):
     category_id: Optional[int] = None
     condition: Optional[str] = None
     stock: Optional[int] = None
+    price: Optional[int] = None
+
+
+class PriceUpdateRequest(BaseModel):
+    price: float
 
 
 class BookResponse(BaseModel):
@@ -69,10 +80,19 @@ class BookResponse(BaseModel):
 
 def _resp(b) -> BookResponse:
     return BookResponse(
-        id=b.id, title=b.title, subtitle=b.subtitle, author=b.author,
-        publisher=b.publisher, publication_year=b.publication_year, volume=b.volume,
-        isbn=b.isbn, issn=b.issn, category_id=b.category_id, description=b.description,
-        cover_url=b.cover_url, price=b.price,
+        id=b.id,
+        title=b.title,
+        subtitle=b.subtitle,
+        author=b.author,
+        publisher=b.publisher,
+        publication_year=b.publication_year,
+        volume=b.volume,
+        isbn=b.isbn,
+        issn=b.issn,
+        category_id=b.category_id,
+        description=b.description,
+        cover_url=b.cover_url,
+        price=b.price,
         condition=b.condition,
         stock=b.stock,
         enriched_flag=b.enriched_flag,
@@ -92,14 +112,22 @@ def create(req: BookCreateRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/search", response_model=List[BookResponse])
-def search(q: str = Query(..., min_length=2), skip: int = 0, limit: int = 20,
-           db: Session = Depends(get_db)):
+def search(
+    q: str = Query(..., min_length=2),
+    skip: int = 0,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+):
     return [_resp(b) for b in search_books(db, q, skip, limit)]
 
 
 @router.get("/", response_model=List[BookResponse])
-def list_all(skip: int = 0, limit: int = 20, published_only: bool = False,
-             db: Session = Depends(get_db)):
+def list_all(
+    skip: int = 0,
+    limit: int = 20,
+    published_only: bool = False,
+    db: Session = Depends(get_db),
+):
     return [_resp(b) for b in list_books(db, skip, limit, published_only)]
 
 
@@ -115,6 +143,18 @@ def get_one(book_id: int, db: Session = Depends(get_db)):
 def update_one(book_id: int, req: BookUpdateRequest, db: Session = Depends(get_db)):
     updates = {k: v for k, v in req.model_dump().items() if v is not None}
     b = update_book(db, book_id, **updates)
+    if not b:
+        raise HTTPException(status_code=404, detail="Libro no encontrado")
+    return _resp(b)
+
+
+@router.patch("/{book_id}/price", response_model=BookResponse)
+def update_book_price(
+    book_id: int,
+    payload: PriceUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    b = update_book(db, book_id, price=int(round(payload.price)))
     if not b:
         raise HTTPException(status_code=404, detail="Libro no encontrado")
     return _resp(b)

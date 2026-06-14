@@ -21,6 +21,13 @@ const INITIAL_FILTERS: FilterState = {
   maxPrice: "",
 };
 
+const formatCOP = (value: number) =>
+  new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    maximumFractionDigits: 0,
+  }).format(Number(value || 0));
+
 const parseError = (err: unknown, fallback: string): string => {
   if (err && typeof err === "object") {
     const e = err as { response?: { status?: number; data?: { detail?: string } }; message?: string };
@@ -168,7 +175,7 @@ const PricingDashboard = () => {
           <span className={styles.kpiLabel}>Estimados</span>
         </div>
         <div className={`${styles.kpi} ${styles.kpiPurple}`}>
-          <span className={styles.kpiNum}>${avgPrice}</span>
+          <span className={styles.kpiNum}>{formatCOP(Number(avgPrice))}</span>
           <span className={styles.kpiLabel}>Precio promedio</span>
         </div>
         <div className={`${styles.kpi} ${styles.kpiTeal}`}>
@@ -239,7 +246,7 @@ const PricingDashboard = () => {
                       <td className={`${styles.td} ${styles.titleCell}`} title={item.title}>{item.title}</td>
                       <td className={styles.td}>{item.condition}</td>
                       <td className={`${styles.td} ${styles.priceCell}`}>
-                        ${Number(currentPrice).toFixed(2)}
+                        {formatCOP(Number(currentPrice))}
                       </td>
                       <td className={styles.td}>
                         <span className={item.isFallback ? styles.badgeEstimated : styles.badgeVerified}>

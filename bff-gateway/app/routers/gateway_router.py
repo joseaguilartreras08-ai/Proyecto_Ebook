@@ -371,10 +371,8 @@ async def cart_remove_item(book_id: str, request: Request, payload: dict = Depen
 # SPRINT 3 — Chat (AI Assistant)
 # ─────────────────────────────────────────
 
-@router.api_route(
-    "/api/chat",
-    methods=["POST"],
-)
+@router.api_route("/api/chat", methods=["POST"])
+@router.api_route("/api/assistant/ask", methods=["POST"])
 async def chat(request: Request) -> Response:
     assistant_url = SERVICE_MAP.get("assistant", "http://ai-assistant-service:8011")
     url = f"{assistant_url}/chat"

@@ -9,3 +9,4 @@ cachetools==5.3.3
 circuitbreaker==1.4.0
 pytest==8.3.5
 pytest-asyncio==0.23.7
+requests

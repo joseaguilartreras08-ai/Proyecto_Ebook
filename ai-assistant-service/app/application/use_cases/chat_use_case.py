@@ -131,7 +131,15 @@ def _detect_intent(question: str) -> str:
     if wants_features:
         return "catalog"
 
-    return "catalog"
+    terms = _extract_terms(question)
+    greeting_words = {"hola", "buenas", "buenos dias", "buenas tardes", "buenas noches", "gracias"}
+    if q in greeting_words:
+        return "general"
+
+    if terms:
+        return "catalog"
+
+    return "general"
 
 
 def _fmt_price(value: Any) -> str:
@@ -139,7 +147,10 @@ def _fmt_price(value: Any) -> str:
         return "No registrado"
 
     try:
-        return f"${float(value):,.0f} COP".replace(",", ".")
+        amount = float(value)
+        if amount.is_integer():
+            return f"${amount:,.0f} COP".replace(",", ".")
+        return f"${amount:,.2f} COP"
     except Exception:
         return str(value)
 
@@ -316,6 +327,12 @@ class ChatUseCase:
             answer_text=answer,
         )
         return self._repo.save(interaction)
+    
+    def _answer_general(self) -> str:
+        return (
+            "Puedo ayudarte con información real del sistema sobre catálogo, "
+            "disponibilidad, precios, características de libros y recomendaciones."
+        )
 
     def _build_answer(self, intent: str, question: str) -> str:
         if intent == "commercial_query":
@@ -339,6 +356,9 @@ class ChatUseCase:
         if intent == "recommendation":
             return self._answer_recommendation(question)
 
+        if intent == "general":
+            return self._answer_general()
+
         return self._answer_catalog(question)
 
     def _get_catalog_books(self, terms: str = "", limit: int = 30) -> list[dict]:
@@ -346,13 +366,15 @@ class ChatUseCase:
 
         if terms:
             try:
-                books = self._catalog.search_books(terms, limit=limit) or []
+                response = self._catalog.search_books(terms, limit=limit) or []
+                books = response if isinstance(response, list) else []
             except Exception:
                 books = []
 
         if not books:
             try:
-                books = self._catalog.list_books(limit=limit) or []
+                response = self._catalog.list_books(limit=limit) or []
+                books = response if isinstance(response, list) else []
             except Exception:
                 books = []
 
@@ -507,11 +529,42 @@ class ChatUseCase:
 
         return f"El precio sugerido de '{_title(book)}' es {_fmt_price(price)}."
 
+    def _get_inventory_items(self, limit: int = 50) -> list[dict]:
+        try:
+            response = self._inventory.list_items(limit=limit)
+        except TypeError:
+            try:
+                response = self._inventory.list_items()
+            except Exception:
+                response = []
+        except Exception:
+            response = []
+
+        return response if isinstance(response, list) else []
+
+    def _find_inventory_items(self, question: str, limit: int = 5) -> list[dict]:
+        terms = _extract_terms(question)
+        items = self._get_inventory_items(limit=50)
+
+        if not items:
+            return []
+
+        if terms:
+            items = sorted(items, key=lambda item: _score_book(item, terms), reverse=True)
+            scored = [item for item in items if _score_book(item, terms) >= 18]
+            if scored:
+                items = scored
+
+        return items[:limit]
+
     def _answer_inventory(self, question: str) -> str:
         books = self._find_books(question, limit=5)
 
         if not books:
-            return "No encontré ese libro en el catálogo real, por eso no puedo verificar disponibilidad."
+            books = self._find_inventory_items(question, limit=5)
+
+        if not books:
+            return "No encontré ese libro en el catálogo real ni en inventario, por eso no puedo verificar disponibilidad."
 
         book = books[0]
         quantity = self._get_quantity(book)

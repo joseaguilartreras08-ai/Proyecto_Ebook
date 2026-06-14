@@ -15,14 +15,45 @@ const SUGGESTIONS = [
   "Busco algo de filosofía clásica",
 ];
 
+const SESSION_KEY = "bookflow_ai_chat_session_id";
+
+function createSessionId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `session-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function getInitialSessionId() {
+  try {
+    const stored = window.localStorage.getItem(SESSION_KEY);
+    if (stored) return stored;
+    const generated = createSessionId();
+    window.localStorage.setItem(SESSION_KEY, generated);
+    return generated;
+  } catch {
+    return createSessionId();
+  }
+}
+
 export default function FloatingChat() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [sessionId, setSessionId] = useState(null);
+  const [sessionId, setSessionId] = useState(getInitialSessionId);
   const [activeChip, setActiveChip] = useState(null);
+  const sessionRef = useRef(sessionId);
   const bottomRef = useRef(null);
+
+  useEffect(() => {
+    sessionRef.current = sessionId;
+    try {
+      window.localStorage.setItem(SESSION_KEY, sessionId);
+    } catch {
+      // No bloquear el chat si localStorage no está disponible.
+    }
+  }, [sessionId]);
 
   useEffect(() => {
     if (open) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -37,13 +68,22 @@ export default function FloatingChat() {
 
   async function sendQuestion(question) {
     if (loading) return;
+
+    const currentSessionId = sessionRef.current || getInitialSessionId();
+    sessionRef.current = currentSessionId;
+    setSessionId(currentSessionId);
+
     setMessages((prev) => [...prev, { role: "user", text: question }]);
     setInput("");
     setLoading(true);
+
     try {
-      const data = await sendChatMessage(question, sessionId);
-      if (!sessionId) setSessionId(data.session_id);
-      setMessages((prev) => [...prev, { role: "assistant", text: data.answer }]);
+      const data = await sendChatMessage(question, currentSessionId);
+      if (data?.session_id && data.session_id !== currentSessionId) {
+        sessionRef.current = data.session_id;
+        setSessionId(data.session_id);
+      }
+      setMessages((prev) => [...prev, { role: "assistant", text: data.answer || "No recibí respuesta del asistente." }]);
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -140,8 +180,8 @@ export default function FloatingChat() {
                   </span>
                 )}
                 <span className="fcp__msg-text">
-                  {msg.text.split('\n').map((line, i) => (
-                    <span key={i}>{i > 0 && <br />}{line}</span>
+                  {msg.text.split("\n").map((line, index) => (
+                    <span key={index}>{index > 0 && <br />}{line}</span>
                   ))}
                 </span>
               </div>

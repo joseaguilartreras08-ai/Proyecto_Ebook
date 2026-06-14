@@ -29,3 +29,4 @@ settings = Settings()
 DATABASE_URL = settings.DATABASE_URL
 CATALOG_SERVICE_URL = settings.CATALOG_SERVICE_URL
 PORT = settings.PORT
+INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "http://inventory-service:8002")

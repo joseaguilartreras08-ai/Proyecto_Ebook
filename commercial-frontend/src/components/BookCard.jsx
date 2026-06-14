@@ -3,6 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { Heart, ShoppingCart, Check } from 'lucide-react'
 import EnrichedBookImage from './EnrichedBookImage'
 import { useCartStore } from '../cart/cart.store'
+const formatCOP = (value) =>
+  new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(Number(value || 0))
 
 const CONDITION_CLASSES = {
   nuevo: 'book-condition-nuevo',
@@ -108,7 +114,7 @@ export default function BookCard({ book, categories }) {
       <div className="book-card-footer">
         <div className="book-card-price-wrap">
           {price !== null && price !== undefined ? (
-            <span className="book-card-price">${Number(price).toFixed(2)}</span>
+            <span className="book-card-price">{formatCOP(price)}</span>
           ) : (
             <span className="book-card-price-na">Precio a consultar</span>
           )}

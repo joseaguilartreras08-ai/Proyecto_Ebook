@@ -5,7 +5,7 @@ import requests
 from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.orm import Session
 
-from app.config import CATALOG_SERVICE_URL
+from app.config import CATALOG_SERVICE_URL, INVENTORY_SERVICE_URL
 from app.infrastructure.database.connection import get_db
 from app.infrastructure.database.models import (
     EnrichmentRequestModel,
@@ -53,7 +53,39 @@ def generate_placeholder_cover(title: str) -> str:
     safe_title = (clean_value(title) or "Libro").replace(" ", "+")
     return f"https://placehold.co/300x450/2F6F52/FFFFFF?text={safe_title}&font=roboto"
 
+def sync_excel_with_inventory(file_bytes: bytes, filename: str) -> dict:
+    try:
+        files = {
+            "file": (
+                filename,
+                file_bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        }
 
+        resp = requests.post(
+            f"{INVENTORY_SERVICE_URL}/batches/upload",
+            files=files,
+            timeout=120,
+        )
+
+        if resp.status_code in [200, 201]:
+            return {
+                "status": "SYNCED",
+                "inventory_batch": resp.json(),
+            }
+
+        return {
+            "status": "FAILED",
+            "status_code": resp.status_code,
+            "response": resp.text,
+        }
+
+    except Exception as exc:
+        return {
+            "status": "ERROR",
+            "message": str(exc),
+        }
 # ---------------------------------------------------------------------------
 # Category mapping
 # ---------------------------------------------------------------------------
@@ -444,10 +476,14 @@ def enrich_book_logic(payload: dict, db: Session) -> dict:
 @router.post("/upload-excel")
 def upload_excel(
     file: UploadFile = File(...),
-    limit: int = 50,
+    limit: int = 250,
     db: Session = Depends(get_db),
 ):
-    df = pd.read_excel(file.file)
+    file_bytes = file.file.read()
+    inventory_sync = sync_excel_with_inventory(file_bytes, file.filename)
+
+    import io
+    df = pd.read_excel(io.BytesIO(file_bytes))
     if limit and limit > 0:
         df = df.head(limit)
 
@@ -535,6 +571,7 @@ def upload_excel(
         "inserted": len(inserted),
         "duplicated": len(duplicated),
         "errors": len(errors),
+        "inventory_sync": inventory_sync,
         "inserted_preview": inserted[:20],
         "duplicated_preview": duplicated[:20],
         "error_preview": errors[:10],

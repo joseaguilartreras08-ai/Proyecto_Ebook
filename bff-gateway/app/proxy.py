@@ -2,7 +2,7 @@ import os
 import httpx
 from fastapi import Request, Response, HTTPException
 
-TIMEOUT = 30.0
+TIMEOUT = 600.0
 
 SERVICE_MAP = {
     "auth":            os.getenv("AUTH_SERVICE_URL",       "http://auth-service:8001"),
